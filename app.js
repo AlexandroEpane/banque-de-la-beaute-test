@@ -400,7 +400,7 @@ function fiche(i) {
 $('#menu').innerHTML = `<button class="ico" data-ferme aria-label="Fermer le menu" style="margin-left:-10px">${ic('x')}</button><button class="nav" data-va="boutique">Tous les soins</button><button class="nav" data-test>Test de peau</button><button class="nav" data-rdv-ouvre>Rendez-vous</button><a href="#rituels">Les rituels de la maison</a><a href="#club">Le Club Skincare <em>${pct(OFFRE.club)}</em></a><h3>Par besoin</h3>${Object.entries(B).map(([k,v]) => `<button class="sous" data-besoin="${k}">${v[0]}</button>`).join('')}<h3>Nous écrire</h3>${boutonWa('Bonjour, j’ai une question sur vos soins.', 'Écrire sur WhatsApp', 'plein')}`;
 
 const fermeTout = () => $$('dialog[open]').forEach(d => d.close());
-function ouvre(i) { const d = document.getElementById(i); if (!d.open) d.showModal(); if (i !== 'menu') $('h2', d)?.focus({preventScroll:true}); }
+function ouvre(i) { const d = document.getElementById(i); if (!d.open) d.showModal(); if (i !== 'menu') requestAnimationFrame(() => setTimeout(() => { if (d.open) $('h2', d)?.focus({preventScroll:true}); }, 50)); }
 let tAvis;
 function avis(t, duree = 3600) { const a = $('#avis'); a.innerHTML = `<span>${t}</span><button data-ouvre="panier">Voir</button>`; a.classList.add('la'); clearTimeout(tAvis); tAvis = setTimeout(() => a.classList.remove('la'), duree); }
 function memoire(v) { try { if (!v) return JSON.parse(localStorage.getItem('bb-panier')) || {}; localStorage.setItem('bb-panier', JSON.stringify(v)); } catch { return {}; } }
