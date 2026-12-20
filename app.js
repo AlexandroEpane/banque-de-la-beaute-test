@@ -31,14 +31,15 @@ const P = [
  ['qasil','Banque de la Beauté','Poudre de qasil somali',18,0,'eclat imperfections pores','Feuilles séchées finement moulues, en masque ou en nettoyant.',1],
  ['masque','Banque de la Beauté','Masque aux plantes',35,0,'eclat taches corps','Masque en poudre à base de plantes, à mélanger avec de l’eau ou du lait.',1]
 ].map(([id,marque,nom,prix,avant,b,txt,photo]) => ({id,marque,nom,prix,avant,b:b.split(' '),txt,photo}));
-const p = id => P.find(x => x.id === id);
+const p = id => P.find(x => x.id === id), dispo = id => !!p(id);
 const src = (n, l, s) => `src="img/${n}.webp" srcset="${l.map((w, k) => `img/${n}${k < l.length - 1 ? '-' + w : ''}.webp ${w}w`).join(', ')}" sizes="${s}"`;
 const SRC = {
   vignette: n => src(n, [260,540,900], '84px'),
   carte: n => src(n, [260,540,900], '(min-width:1000px) 370px, (min-width:640px) 200px, 41vw'),
   pleine: n => src(n, [260,540,900], '(min-width:640px) 480px, 80vw'),
   fiche: n => src('s-' + n, [1080,1350], '(min-width:640px) 620px, 80vw'),
-  besoin: (n, grand) => src('b-' + n, [360,600], grand ? '(min-width:640px) 480px, 90vw' : '120px')
+  besoin: (n, grand) => src('b-' + n, [360,600], grand ? '(min-width:640px) 480px, 90vw' : '120px'),
+  test: n => src('q-' + n, [440], '(min-width:640px) 236px, 44vw')
 };
 const img = (x, s = 'carte') => `<img ${SRC[s](x.id)} alt="" loading="lazy" decoding="async">`;
 const cle = (i, n = 0) => FICHES[i].v ? `${i}~${n}` : i;
@@ -172,52 +173,61 @@ function va(v, ancre) {
   pose();
 }
 
-const Q = {
- pb:['Quel est ton problème de peau\u00a0?','C’est lui qui décide du soin principal de ta routine. Choisis celui qui te gêne le plus aujourd’hui.',[['taches','Taches, hyperpigmentation'],['imperfections','Boutons, imperfections'],['pores','Pores visibles, brillance'],['hydratation','Sécheresse, tiraillements'],['eclat','Teint terne'],['rides','Rides, fermeté'],['corps','Taches ou sécheresse du corps'],['cernes','Cernes'],['levres','Lèvres sèches ou pigmentées']]],
- type:['Quel est ton type de peau\u00a0?','Deux peaux avec les mêmes taches n’ont pas besoin du même nettoyant ni de la même crème.',[['normale','Normale','Ni grasse, ni sèche'],['seche','Sèche','Elle tiraille après la douche'],['mixte','Mixte','Elle brille sur le front et le nez'],['grasse','Grasse','Elle brille partout à midi'],['inconnu','Je ne sais pas','La dermo-conseillère pourra t’aider']]],
- reac:['Ta peau réagit-elle facilement\u00a0?','Si ta peau pique ou rougit vite, on évite les soins exfoliants.',[['non','Non, presque jamais'],['parfois','Parfois','Selon les produits'],['oui','Oui, souvent','Rougeurs, brûlures ou allergies']]],
- sol:['Mets-tu une protection solaire\u00a0?','Sans elle, les taches reviennent, même sur une peau foncée. Si tu en as déjà une, on ne t’en vend pas une deuxième.',[['oui','Oui, j’en ai déjà une'],['parfois','Seulement l’été'],['non','Non, pas encore']]],
- info:['Une précision avant ta routine\u00a0?','Certains actifs sont déconseillés pendant une grossesse ou un traitement.',[['rien','Rien de particulier'],['enceinte','Je suis enceinte ou j’allaite'],['traitement','Je suis un traitement pour la peau']]]};
-const etapes = () => S.quiz.pb === 'levres' ? ['pb','reac','info'] : ['pb','type','reac','sol','info'];
-const nomType = {normale:'peau normale',seche:'peau sèche',mixte:'peau mixte',grasse:'peau grasse',inconnu:'type de peau à confirmer'};
-const quand = {Nettoyer:'matin et soir', Traiter:'le soir', Hydrater:'matin et soir', Nourrir:'après la douche', Protéger:'le matin', Réparer:'le soir'};
-
-function composer({pb, type, reac, sol}, court) {
-  if (pb === 'levres') return [['Réparer','pinky'],['Protéger','liplite']];
-  const fragile = reac === 'oui', solaire = sol === 'oui' ? [] : [['Protéger','spf']];
-  if (pb === 'corps') return [['Nettoyer', fragile ? 'nia' : 'ks135'], ...(fragile ? [] : [['Traiter','huile']]), ...(court && !fragile ? [] : [['Nourrir','jennie']]), ...solaire];
-  const net = fragile || type === 'seche' ? 'wash' : ['imperfections','pores'].includes(pb) || type === 'grasse' ? 'sali' : pb === 'eclat' ? 'glyco' : 'nia';
-  const soin = {taches:'serum',imperfections:'toner',pores:'toner',hydratation:'hada',eclat:'melano',rides:'hada',cernes:'nomarks'}[pb];
-  return [['Nettoyer',net],['Traiter',soin], ...(court ? [] : [['Hydrater', ['grasse','mixte'].includes(type) ? 'hadalait' : 'creme']]), ...solaire];
-}
+const etapes = () => TEST.suite(S.quiz);
+const routine = court => TEST.composer(S.quiz, {p, dispo, fiche:FICHES, inci:INCI, verdict:ACCORDS.verdict, tarif:l => tarif(l.map(i => cle(i)))}, court);
+const sur = t => t.replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
+function reponses(v) { try { if (!v) return JSON.parse(sessionStorage.getItem('bb-test')); sessionStorage.setItem('bb-test', JSON.stringify(v)); } catch {} }
+const avance = (n, total) => `<span class="tour" style="--p:${n / total}" role="img" aria-label="Question ${n} sur ${total}"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><circle cx="24" cy="24" r="21" pathLength="1"/></svg><b>${n}/${total}</b></span>`;
 function quiz() {
-  const z = $('#quiz'), E = etapes(), fini = S.pas >= E.length;
-  const tete = `<div class="haut">${S.pas ? `<button class="ico" data-retour aria-label="Question précédente">${ic('g')}</button>` : '<span></span>'}${fini ? '<span>Ta routine</span>' : `<i style="--p:${(S.pas + 1) / E.length * 100}%" role="img" aria-label="Question ${S.pas + 1} sur ${E.length}"></i>`}<button class="ico" data-ferme aria-label="Fermer le test">${ic('x')}</button></div>`;
+  const z = $('#quiz'), E = etapes(), n = S.pas = Math.min(S.pas, E.length), fini = n >= E.length;
+  const tete = `<div class="haut">${n ? `<button class="ico" data-retour aria-label="Question précédente">${ic('g')}</button>` : '<span></span>'}${fini ? '<span>Ta routine</span>' : avance(n + 1, E.length)}<button class="ico" data-ferme aria-label="Fermer le test">${ic('x')}</button></div>`;
+  reponses({quiz:S.quiz, pas:n});
   if (!fini) {
-    const k = E[S.pas], [q, why, r] = Q[k];
-    z.innerHTML = `${tete}<div class="corps"><p class="petit">Question ${S.pas + 1} sur ${E.length}</p><h2 tabindex="-1">${q}</h2><div class="choix">${r.map(([v,t,s]) => `<button data-rep="${v}" aria-pressed="${S.quiz[k] === v}"><span>${t}${s ? `<small>${s}</small>` : ''}</span></button>`).join('')}</div><details class="pourquoi"><summary>Pourquoi cette question\u00a0?</summary><p>${why}</p></details></div>`;
+    const k = E[n], x = TEST.Q[k], s = typeof x.s === 'function' ? x.s(S.quiz) : x.s;
+    const liste = x.champ ? `<input class="champ" id="q-prenom" value="${sur(S.quiz[k] || '')}" placeholder="${x.champ}" aria-labelledby="q-titre" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" maxlength="24">`
+      : `<div class="choix ${x.photos ? 'photos' : x.couleurs ? 'teintes' : ''}">${x.r.map(([v,t,d]) => `<button data-rep="${v}" class="${x.photos && v === x.seul ? 'entier' : ''}">${x.photos && v !== x.seul ? `<img ${SRC.test(v)} alt="">` : ''}${x.couleurs ? `<em style="background:${d}"></em>` : ''}<span>${t}${d === '*' ? ic('etoile', 'mieux') : d && !x.couleurs ? `<small>${d}</small>` : ''}</span><i>${x.n && !x.ordre || v === x.seul ? ic('ok') : ''}</i></button>`).join('')}</div>`;
+    z.innerHTML = `${tete}<div class="corps"><h2 tabindex="-1" id="q-titre">${x.q.replace(/\S+-\S+/g, '<span class="colle">$&</span>')}</h2>${s ? `<p class="chapo">${s}</p>` : ''}${liste}</div>${x.n || x.champ ? '<div class="pied"><button class="btn plein" data-suivant>Suivant</button></div>' : ''}`;
+    coche();
+    if (k === 'fragile') document.createElement('div').innerHTML = TEST.Q.pb.r.slice(0, 6).map(([v]) => `<img ${SRC.test(v)}>`).join(''); // les photos arrivent un peu avant leur question
     return;
   }
-  const {pb, type, reac, sol, info} = S.quiz;
-  if (info !== 'rien') {
-    z.innerHTML = `${tete}<div class="corps"><h2 tabindex="-1">Parlons-en avant de choisir</h2><p class="chapo">${info === 'enceinte'
-      ? 'Certains actifs sont déconseillés pendant la grossesse et l’allaitement. La dermo-conseillère te prépare une routine adaptée, à faire valider par ton médecin ou ta sage-femme.'
-      : 'Un soin peut gêner ton traitement ou irriter ta peau. Montre d’abord ta routine à la dermo-conseillère, et demande l’avis du médecin qui te suit.'}</p></div><div class="pied"><button class="btn plein" data-rdv-ouvre>Prendre rendez-vous</button></div>`;
+  const stop = TEST.arret(S.quiz), r = stop ? [] : routine(S.court);
+  if (!r.length) {
+    const [t, m] = TEST.ARRETS[stop || 'vide'];
+    z.innerHTML = `${tete}<div class="corps"><h2 tabindex="-1">${t}</h2><p class="chapo">${m}</p><p>${boutonWa('Bonjour, j’ai fait le test de peau et j’aimerais un conseil avant de choisir mes soins.', 'Poser ma question sur WhatsApp')}</p><p><button class="lien" data-recommence>Refaire le test</button></p></div><div class="pied"><button class="btn plein" data-rdv-ouvre>Prendre rendez-vous</button></div>`;
     return;
   }
-  const r = composer(S.quiz, S.court).map(([g,i]) => [g,p(i)]), ids = r.map(([,x]) => cle(x.id));
-  const deux = composer(S.quiz, true).length < composer(S.quiz, false).length;
-  z.innerHTML = `${tete}<div class="corps"><h2 tabindex="-1">Voilà ta routine</h2><ul class="etiquettes"><li>${B[pb][0]}</li>${type ? `<li>${nomType[type][0].toUpperCase() + nomType[type].slice(1)}</li>` : ''}${reac === 'oui' ? '<li>Peau réactive</li>' : ''}</ul>
+  const ids = r.map(x => cle(x.id)), deux = routine(true).length < routine(false).length, nom = (S.quiz.prenom || '').trim(), zones = [...new Set(r.map(x => x.zone))];
+  z.innerHTML = `${tete}<div class="corps"><h2 tabindex="-1">${nom ? `${sur(nom)}, voilà ta routine` : 'Voilà ta routine'}</h2><ul class="etiquettes">${TEST.etiquettes(S.quiz).map(x => `<li>${x}</li>`).join('')}</ul>
     ${deux ? `<div class="segments"><button data-court="0" aria-pressed="${!S.court}">Complète</button><button data-court="1" aria-pressed="${S.court}">L’essentiel</button></div>` : '<div style="height:14px"></div>'}
-    <ol class="gestes">${r.map(([g,x]) => `<li><button data-fiche="${x.id}">${mini(x)}<span><small>${g}, ${quand[g]}</small><b>${x.nom}</b></span><span class="prix">${eur(x.prix)}</span></button></li>`).join('')}</ol>
-    <div class="sousbloc">${sol === 'oui' && pb !== 'levres' ? '<p class="note">Garde ta protection solaire chaque matin, c’est elle qui protège tes résultats.</p>' : ''}<p class="note">${reac === 'non' ? 'Ajoute un seul nouveau soin à la fois.' : 'Ta peau réagit\u00a0: essaie un seul nouveau soin à la fois, d’abord au pli du coude.'} Conseil cosmétique, il ne remplace pas un avis médical.</p>
+    ${zones.map(o => `${zones.length > 1 ? `<h3>${{visage:'Visage', corps:'Corps', levres:'Lèvres'}[o]}</h3>` : ''}<ol class="gestes">${r.filter(x => x.zone === o).map(x => `<li><button data-fiche="${x.id}">${mini(p(x.id))}<span><small>${x.g}, ${x.quand}</small><b>${p(x.id).nom}</b><small>${x.flou ? 'Ingrédients à vérifier avec nous' : x.pour}</small></span><span class="prix">${eur(p(x.id).prix)}</span></button></li>`).join('')}</ol>`).join('')}
+    <div class="sousbloc"><h3>À retenir</h3><ul class="retenir">${TEST.conseils(S.quiz, r).map(x => `<li>${x}</li>`).join('')}</ul>${S.quiz.allergie === 'oui' ? `<p>${boutonWa('Bonjour, j’ai une allergie et j’aimerais vérifier les ingrédients de ma routine.', 'Vérifier ma routine sur WhatsApp')}</p>` : ''}<p class="note">Conseil cosmétique, il ne remplace pas un avis médical.</p>
     ${S.recue ? `<p class="fait" role="status">${ic('ok')}<span>C’est noté${S.club ? `, et tu es au Club\u00a0: ${pct(OFFRE.club)} dans ton panier` : ''}. Maquette\u00a0: l’e-mail partira sur le vrai site.</span></p>` : `<form class="garder" id="f-routine"><b>Garde ta routine</b><p>Reçois-la par e-mail, avec l’ordre des gestes.</p>${mailer('q-mail', 'Recevoir')}<label class="coche"><input type="checkbox" id="q-club"><span>Rejoindre aussi le Club Skincare, ${pct(OFFRE.club)} sur ta première commande</span></label></form>`}
     <p><button class="lien" data-rdv-ouvre>Faire vérifier par la dermo-conseillère</button></p><p><button class="lien" data-recommence>Refaire le test</button></p></div></div>
-    <div class="pied">${lotOk(ids) ? `<p class="gain">Toute la routine, ${pct(OFFRE.lot)}</p>` : ''}<button class="btn plein" data-lot="${ids.join(' ')}">Ajouter les ${r.length} soins, ${prixLot(ids)}</button></div>`;
+    <div class="pied">${lotOk(ids) ? `<p class="gain">Toute la routine, ${pct(OFFRE.lot)}</p>` : ''}<button class="btn plein" data-lot="${ids.join(' ')}">${r.length > 1 ? `Ajouter les ${r.length} soins` : 'Ajouter au panier'}, ${prixLot(ids)}</button></div>`;
   remetMail(z);
 }
+function coche() {
+  const E = etapes(), k = E[S.pas], x = TEST.Q[k], l = [S.quiz[k] ?? []].flat();
+  $$('#quiz [data-rep]').forEach(b => { const n = l.indexOf(b.dataset.rep); b.setAttribute('aria-pressed', n >= 0); if (x.ordre && b.dataset.rep !== x.seul) $('i', b).textContent = n >= 0 ? n + 1 : ''; });
+  if (x.n) $('#quiz [data-suivant]').disabled = !l.length;
+  $('#quiz .tour').outerHTML = avance(S.pas + 1, E.length);
+}
 const tourneQuiz = () => { quiz(); $('#quiz h2')?.focus({preventScroll:true}); };
-function ouvreQuiz(v) { S.recue = false; S.quiz = v ? {pb:v} : {}; S.pas = v ? 1 : 0; S.court = false; quiz(); ouvre('quiz'); }
+let passe; // une seule réponse par écran, même si elle touche deux fois
+function repond(v) {
+  const k = etapes()[S.pas], x = TEST.Q[k], l = S.quiz[k] || [];
+  if (passe) return;
+  if (x.n) S.quiz[k] = l.includes(v) ? l.filter(y => y !== v) : v === x.seul ? [v] : [...l.filter(y => y !== x.seul), v];
+  else S.quiz[k] = v;
+  coche(); reponses({quiz:S.quiz, pas:S.pas});
+  if (!x.n) passe = setTimeout(() => { passe = 0; S.pas++; tourneQuiz(); }, doux === 'auto' ? 0 : 190);
+}
+function suivant() { const i = $('#q-prenom'); if (i) S.quiz.prenom = i.value.trim(); S.pas++; tourneQuiz(); }
+function ouvreQuiz(v) {
+  const g = !v && reponses(); clearTimeout(passe); passe = 0; S.recue = false; S.court = false;
+  S.quiz = g?.quiz || TEST.depart(v); S.pas = g?.pas || 0; quiz(); ouvre('quiz');
+}
 
 const {verdict, court:nomCourt, nu} = ACCORDS;
 const ETAPES = {
@@ -302,7 +312,7 @@ function panier() {
     : `<details class="plus-tard"><summary>Pas maintenant\u00a0? Garde ton panier</summary><form class="garder" id="f-garde"><p>Reçois-le par e-mail, avec un seul rappel si tu oublies.</p>${mailer('g-mail', 'Recevoir')}</form></details>`;
   const ouvert = $('#panier .plus-tard')?.open, y = $('#panier .corps')?.scrollTop || 0;
   pastille(); memoire({panier:S.panier, club:S.club});
-  $('#panier').innerHTML = `<div class="haut"><span></span><span>Ton panier</span><button class="ico" data-ferme aria-label="Fermer le panier">${ic('x')}</button></div><div class="corps">${l.map(([x,q]) => `<div class="article">${mini(x)}<div><b>${x.nom}</b>${x.format ? `<small class="petit">${x.format}</small>` : ''}<div class="qte"><button data-q="-1" data-id="${x.k}" aria-label="Retirer un ${x.nom}">−</button><span>${q}</span><button data-q="1" data-id="${x.k}" aria-label="Ajouter un ${x.nom}">+</button></div></div><span class="prix">${eur(x.prix * q)}</span></div>`).join('') || '<h2>Il est encore vide</h2><p class="chapo">Le test de peau te compose une routine en une minute.</p>'}
+  $('#panier').innerHTML = `<div class="haut"><span></span><span>Ton panier</span><button class="ico" data-ferme aria-label="Fermer le panier">${ic('x')}</button></div><div class="corps">${l.map(([x,q]) => `<div class="article">${mini(x)}<div><b>${x.nom}</b>${x.format ? `<small class="petit">${x.format}</small>` : ''}<div class="qte"><button data-q="-1" data-id="${x.k}" aria-label="Retirer un ${x.nom}">−</button><span>${q}</span><button data-q="1" data-id="${x.k}" aria-label="Ajouter un ${x.nom}">+</button></div></div><span class="prix">${eur(x.prix * q)}</span></div>`).join('') || '<h2>Il est encore vide</h2><p class="chapo">Le test de peau te compose une routine en quelques minutes.</p>'}
     ${idee ? `<div class="conseil">${mini(idee)}<span><b>Pense au soleil</b><br>${idee.nom}, ${eur(idee.prix)}</span><button data-q="1" data-id="spf">Ajouter</button></div>` : ''}${l.length ? club + garde : ''}</div>
     <div class="pied">${l.length ? `${!r && reste > 0 ? `<p class="gain">Encore ${reste} soin${reste > 1 ? 's' : ''} et tu as ${pct(OFFRE.lot)}</p>` : ''}${r ? `<div class="sous-total"><span>Sous-total</span><span>${eur(plein)}</span></div><div class="sous-total vert"><span>${r[0]} ${pct(r[1])}</span><span>−${eur(moins)}</span></div>` : ''}<div class="total"><span>Total</span><span>${eur(rond(plein - moins))}</span></div><button class="btn plein" id="payer">Commander</button><p class="note" id="p-msg" role="status">Livraison calculée au paiement</p>
       <ul class="surs"><li><button data-page="expedition">${ic('camion')}Expédié en 24 à 72\u00a0h</button></li><li><span>${ic('carte')}Carte ou PayPal</span></li><li><button data-page="retours">${ic('retour')}Retour 14 jours, non ouvert</button></li></ul>` : '<button class="btn plein" data-test>Faire mon test de peau</button>'}</div>`;
@@ -445,10 +455,11 @@ document.addEventListener('click', e => {
   if (d.lot) { ajoute(d.lot.split(' ')); fermeTout(); ouvre('panier'); }
   if ('test' in d) { fermeTout(); ouvreQuiz(); }
   if (d.depart) ouvreQuiz(d.depart);
-  if (d.rep) { S.quiz[etapes()[S.pas]] = d.rep; S.pas++; tourneQuiz(); }
-  if ('retour' in d) { S.pas--; tourneQuiz(); }
+  if (d.rep) repond(d.rep);
+  if ('suivant' in d) suivant();
+  if ('retour' in d && !passe) { S.pas--; tourneQuiz(); }
   if (d.court) { S.court = d.court === '1'; quiz(); $(`[data-court="${d.court}"]`).focus(); }
-  if ('recommence' in d) { S.quiz = {}; S.pas = 0; tourneQuiz(); }
+  if ('recommence' in d) { S.quiz = {}; S.pas = 0; S.court = S.recue = false; tourneQuiz(); }
   if (d.cZone) { S.comp.zone = d.cZone; etape(0); $(`[data-c-zone="${d.cZone}"]`).focus({preventScroll:true}); }
   if (d.etape) { etape(+d.etape); $(`[data-etape="${d.etape}"]`).focus({preventScroll:true}); }
   if (d.choisir) choisis(d.choisir);
@@ -463,6 +474,7 @@ document.addEventListener('click', e => {
   if (t.id === 'payer') $('#p-msg').textContent = 'Maquette\u00a0: le paiement sera branché sur le vrai site.';
 });
 $('#q').addEventListener('input', boutique);
+$('#quiz').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'q-prenom') { e.preventDefault(); suivant(); } });
 document.addEventListener('submit', e => { e.preventDefault();
   if (e.target.id === 'f-rdv') { rdv(true); $('#rdv h2').focus(); }
   const i = e.target.id;
